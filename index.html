@@ -99,9 +99,17 @@ function layout(n){
  const hiding=shuffle(animals.filter(a=>a.kind==='horse'&&a.zone!=='far'));if(hiding.length)hiding[0].hidden=true;if(hiding.length>=3)hiding[1].hidden=true;
  return animals.map(a=>({...a,flip:Math.random()>.5})).sort((a,b)=>a.y-b.y);
 }
-function drawAnimal(a){const im=images[a.name];let w=a.w*W*(a.name==='cow'||a.name==='donkey'||a.name==='zebra2'?.79:1),h=w*im.height/im.width,x=a.x*W,y=a.y*H;
- // Keep even the biggest animal inside the view.
- x=Math.max(w/2+4,Math.min(W-w/2-4,x));
+function animalBounds(animal) {
+ const image = images[animal.name];
+ const smallerSprite = ['cow', 'donkey', 'zebra2'].includes(animal.name);
+ const width = animal.w * W * (smallerSprite ? .79 : 1);
+ const height = width * image.height / image.width;
+ const edge = width / 2 + 4;
+ const x = Math.max(edge, Math.min(W - edge, animal.x * W));
+ return {im: image, w: width, h: height, x, y: animal.y * H};
+}
+function drawAnimal(a){
+ const {im, w, h, x, y} = animalBounds(a);
  // Shadows become shorter and lighter in the distance.
  ctx.save();ctx.translate(x,y-h*.018);ctx.scale(1,.20);const gr=ctx.createRadialGradient(0,0,0,0,0,w*.44);gr.addColorStop(0,a.zone==='far'?'#18201745':'#18201770');gr.addColorStop(1,'#18201700');ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(0,0,w*.48,w*.48,0,0,Math.PI*2);ctx.fill();ctx.restore();
  ctx.save();ctx.translate(x,y);if(a.flip)ctx.scale(-1,1);ctx.filter=a.zone==='far'?'contrast(.82) saturate(.78) brightness(.95) blur(.45px)':'saturate(.86) brightness(.96)';ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();
@@ -109,7 +117,29 @@ function drawAnimal(a){const im=images[a.name];let w=a.w*W*(a.name==='cow'||a.na
  if(a.hidden){const top=y-h*randFixed(a.x,.24,.36);ctx.save();ctx.beginPath();ctx.moveTo(x-w*.56,y+8);ctx.lineTo(x-w*.56,top+12);for(let i=0;i<=18;i++){const xx=x-w*.56+i*w*1.12/18;ctx.lineTo(xx,top+Math.sin(i*2.3)*h*.043+Math.cos(i*1.7)*h*.027);}ctx.lineTo(x+w*.56,y+8);ctx.closePath();ctx.clip();paintLandscape();ctx.restore();}
 }
 function randFixed(x,a,b){return a+(b-a)*((x*137.53)%1);}
-function draw(){paintLandscape();for(const a of roundAnimals)drawAnimal(a);}
+function drawHorseOutline(animal) {
+ const {w, h, x, y} = animalBounds(animal);
+ const padding = Math.max(5, w * .07);
+ ctx.beginPath();
+ ctx.ellipse(x, y - h / 2, w / 2 + padding, h / 2 + padding, 0, 0, Math.PI * 2);
+ ctx.strokeStyle = '#fff5e8';
+ ctx.lineWidth = 9;
+ ctx.stroke();
+ ctx.strokeStyle = '#db2525';
+ ctx.lineWidth = 5;
+ ctx.stroke();
+}
+function draw() {
+ paintLandscape();
+ for (const animal of roundAnimals) drawAnimal(animal);
+ if (phase === 'finished') {
+   ctx.save();
+   for (const animal of roundAnimals) {
+     if (animal.kind === 'horse') drawHorseOutline(animal);
+   }
+   ctx.restore();
+ }
+}
 function clock(){if(phase==='active'){$('timer').textContent=((performance.now()-startTime)/1000).toFixed(2)+'s';raf=requestAnimationFrame(clock);}}
 function notify(text,correct=false){clearTimeout(messageTimeout);const m=$('message');m.textContent=text;m.className='message visible'+(correct?' correct':'');if(!correct)messageTimeout=setTimeout(()=>{m.className='message';},1500);}
 async function begin(){
@@ -126,10 +156,10 @@ async function begin(){
  }
  scene = upcoming;
  openingRound = false;
- clearTimeout(messageTimeout);$('message').className='message';$('message').textContent='';target=1+Math.floor(Math.random()*10);roundAnimals=layout(target);wrongCount=0;buttons.forEach(b=>{b.disabled=false;b.className='number';});$('start').disabled=true;$('start').textContent='Count the horses';$('instruction').textContent='How many horses can you see?';$('sceneTag').textContent=sceneLabel(scene);draw();$('timer').textContent='0.00s';// Start the timer as soon as the completed scene is painted.
- phase='active';startTime=performance.now();cancelAnimationFrame(raf);clock();}
+ clearTimeout(messageTimeout);$('message').className='message';$('message').textContent='';target=1+Math.floor(Math.random()*10);roundAnimals=layout(target);wrongCount=0;buttons.forEach(b=>{b.disabled=false;b.className='number';});$('start').disabled=true;$('start').textContent='Count the horses';$('instruction').textContent='How many horses can you see?';$('sceneTag').textContent=sceneLabel(scene);phase='active';draw();$('timer').textContent='0.00s';// Start the timer as soon as the completed scene is painted.
+ startTime=performance.now();cancelAnimationFrame(raf);clock();}
 function guess(n){if(phase!=='active')return;if(n!==target){wrongCount++;const b=buttons[n-1];b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),1500);notify('Wrong, try again');return;}
- const time=(performance.now()-startTime)/1000;phase='finished';cancelAnimationFrame(raf);$('timer').textContent=time.toFixed(2)+'s';rounds++;const record=best===null||time<best;if(record)best=time;save();displayStats();buttons.forEach((b,i)=>{b.disabled=true;b.className='number'+(i===target-1?' right':'');});notify(`Correct! ${target} ${target===1?'horse':'horses'} · ${time.toFixed(2)}s`,true);$('instruction').textContent=record?'New personal best!':`Round complete · ${wrongCount} incorrect ${wrongCount===1?'guess':'guesses'}`;$('start').disabled=false;$('start').textContent='▶ Play again';$('status').textContent=`Correct. ${target} horses in ${time.toFixed(2)} seconds.`;}
+ const time=(performance.now()-startTime)/1000;phase='finished';cancelAnimationFrame(raf);draw();$('timer').textContent=time.toFixed(2)+'s';rounds++;const record=best===null||time<best;if(record)best=time;save();displayStats();buttons.forEach((b,i)=>{b.disabled=true;b.className='number'+(i===target-1?' right':'');});notify(`Correct! ${target} ${target===1?'horse':'horses'} · ${time.toFixed(2)}s`,true);$('instruction').textContent=record?'New personal best!':`Round complete · ${wrongCount} incorrect ${wrongCount===1?'guess':'guesses'}`;$('start').disabled=false;$('start').textContent='▶ Play again';$('status').textContent=`Correct. ${target} horses in ${time.toFixed(2)} seconds.`;}
 $('start').addEventListener('click',begin);$('reset').addEventListener('click',()=>{if(confirm('Reset your saved best time and round count?')){rounds=0;best=null;save();displayStats();}});
 document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='INPUT')return;if(e.code==='Space'&&phase!=='active'&&e.target.tagName!=='BUTTON'){e.preventDefault();begin();}else if(/^[0-9]$/.test(e.key)&&phase==='active'){e.preventDefault();guess(e.key==='0'?10:Number(e.key));}});
 function loadImage(name, url) {
