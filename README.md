@@ -1,11 +1,7 @@
 # Horse!
 
-A static browser game. Count the 1–10 horses hidden amongst cows, donkeys and zebras. A correct answer stops the clock; wrong guesses leave it running.
+Count the 1–10 horses among cows, donkeys and zebras. A correct answer stops the clock. Wrong guesses leave it running. The game shuffles 50 landscapes and loads additional artwork as needed. Your best time and round count are stored in your browser.
 
-## Publish on GitHub Pages
-1. Create a public repository called `horse`.
-2. Upload `index.html` to the root of the default branch (usually `main`). Commit.
-3. In Settings → Pages, choose Deploy from a branch, `main`, `/ (root)`, and Save.
-4. After GitHub deploys it, visit `https://YOUR-USERNAME.github.io/horse/`.
+[Play on GitHub Pages](https://paullenz.github.io/Horse-/).
 
-All game code and generated photographic artwork are embedded in index.html. No dependencies, API keys, or server required. The file also works offline when opened in a browser. Personal best and round count are stored locally in the browser.
+Serve the repository root as a static site, including the `landscapes/` directory. No build step or API keys are required.
