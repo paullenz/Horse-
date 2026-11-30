@@ -5,6 +5,7 @@
 </style></head>
 <body><main><header><div class="brand"><div><h1>Horse!</h1></div><p>Look carefully. Count the horses.<br>Ignore the impostors. <strong id="guesses">3 guesses per round</strong></p></div><div class="stats"><div class="stat"><span>Rounds</span><strong id="rounds">0</strong></div><div class="stat"><span>Best time</span><strong id="best">—</strong></div><div class="stat"><span>Average time</span><strong id="average">—</strong></div><div class="stat"><span>Success rate</span><strong id="successRate">—</strong></div></div></header>
 <section class="game" aria-label="Horse counting game"><div class="scene"><canvas id="field" width="1672" height="941" aria-label="Landscape containing animals to count"></canvas><div class="scene-tag" id="sceneTag">The meadow</div><div class="timer" aria-label="Elapsed time"><small>TIME</small><span id="timer">0.00s</span></div><div class="message" id="message" role="status" aria-live="polite"></div></div><div class="controls"><div class="instruction"><strong id="instruction">Ready to spot some horses?</strong><span>Count horses only · not cows, zebras or donkeys</span></div><div class="buttons"><button id="start" disabled>Loading…</button><div id="numbers" style="display:contents"></div></div></div></section><footer><span>Keyboard: 1–9, 0 for ten · Space to start a round</span><div class="reset-buttons"><button id="resetBest" type="button">Reset best time</button><button id="resetAverage" type="button">Reset average</button></div></footer><p class="sr-only" id="status" aria-live="polite"></p></main>
+<script src="round-stats.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('field'),ctx=canvas.getContext('2d'), W=canvas.width,H=canvas.height;
@@ -236,6 +237,7 @@ function finishRound(solved) {
  $('guesses').textContent = '3 guesses per round';
  rounds++;
  scoredRounds++;
+ window.recordHorseRound?.(time, solved);
  const record = solved && (best === null || time < best);
  if (solved) {
    solvedRounds++;
