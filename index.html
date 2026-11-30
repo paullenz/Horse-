@@ -130,10 +130,10 @@ const buttons=Array.from({length:10},(_,i)=>{const b=document.createElement('but
 const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 // The positions are calibrated to the hillside. y is the point where the animal's feet meet the ground.
 const lanes=[
- {xs:[.19,.25,.32,.53,.61,.69,.77,.86,.94],ys:[.55,.54,.53,.51,.49,.48,.46,.49,.46],y:.50,j:.006,w:.031,zone:'far'},
- {xs:[.16,.28,.40,.52,.64,.76,.88,.95],y:.61,j:.014,w:.059,zone:'mid'},
- {xs:[.14,.30,.46,.62,.78,.93],y:.72,j:.028,w:.091,zone:'mid'},
- {xs:[.15,.36,.57,.79,.92],y:.92,j:.022,w:.128,zone:'near'}
+ {xs:[.19,.25,.32,.53,.61,.69,.77,.86,.94],ys:[.55,.54,.53,.51,.49,.48,.46,.49,.46],y:.50,j:.006,zone:'far'},
+ {xs:[.16,.28,.40,.52,.64,.76,.88,.95],y:.61,j:.014,zone:'mid'},
+ {xs:[.14,.30,.46,.62,.78,.93],y:.72,j:.028,zone:'mid'},
+ {xs:[.15,.36,.57,.79,.92],y:.92,j:.022,zone:'near'}
 ];
 const openFieldLanes = [
   {...lanes[0], ys: null, y: .49},
@@ -141,19 +141,52 @@ const openFieldLanes = [
 ];
 function layout(n){
  const sceneLanes = scene === 'landscape' ? lanes : openFieldLanes;
- const groups=sceneLanes.map(l=>shuffle(l.xs.map((x,i)=>({x:x+rand(-.014,.014),y:(l.ys?l.ys[i]:l.y)+rand(-l.j,l.j),w:l.w*rand(.85,1.15),zone:l.zone}))));
- // At least one horse at a distance, and for larger herds at least one close horse.
- const slots=[];if(n>=1)slots.push(groups[0].pop());if(n>=2)slots.push(groups[3].pop());if(n>=3)slots.push(groups[1].pop());
- const rest=shuffle(groups.flat());while(slots.length<n)slots.push(rest.pop());
- const decoyCount=3+Math.floor(Math.random()*5),decoySlots=rest.slice(0,decoyCount);
- const animals=[...slots.map((s,i)=>({...s,kind:'horse',name:pick(s.zone==='near'?['pinto','white','brown']:horses)})),...decoySlots.map((s,i)=>({...s,kind:'other',name:i===0?'donkey':i===1?'cow':i===2?'zebra':pick(others)}))];
+ const slots = shuffle(sceneLanes.flatMap(lane => lane.xs.map((x, index) => ({
+   x: x + rand(-.014, .014),
+   y: (lane.ys?.[index] ?? lane.y) + rand(-lane.j, lane.j),
+   size: rand(.92, 1.08),
+   zone: lane.zone
+ }))));
+ const animals = [];
+ const bounds = [];
+ function place(kind, name, preferredZone) {
+   let bestIndex = 0;
+   let bestScore = Infinity;
+   for (const [index, slot] of slots.entries()) {
+     const shape = animalBounds({...slot, name});
+     let score = preferredZone && slot.zone !== preferredZone ? .05 : 0;
+     for (const other of bounds) {
+       const width = Math.max(0, Math.min(shape.x + shape.w/2, other.x + other.w/2) -
+         Math.max(shape.x - shape.w/2, other.x - other.w/2));
+       const height = Math.max(0, Math.min(shape.y, other.y) -
+         Math.max(shape.y - shape.h, other.y - other.h));
+       score += width * height / Math.min(shape.w * shape.h, other.w * other.h);
+     }
+     if (score < bestScore) {
+       bestIndex = index;
+       bestScore = score;
+       if (score === 0) break;
+     }
+   }
+   const [slot] = slots.splice(bestIndex, 1);
+   const animal = {...slot, kind, name};
+   animals.push(animal);
+   bounds.push(animalBounds(animal));
+ }
+ for (let i = 0; i < n; i++) {
+   place('horse', pick(horses), i === 0 ? 'far' : i === 1 ? 'near' : i === 2 ? 'mid' : undefined);
+ }
+ for (const name of ['donkey', 'cow', 'zebra']) place('other', name);
+ for (let extra = Math.floor(Math.random() * 5); extra > 0; extra--) place('other', pick(others));
  const hiding=shuffle(animals.filter(a=>a.kind==='horse'&&a.zone!=='far'));if(hiding.length)hiding[0].hidden=true;if(hiding.length>=3)hiding[1].hidden=true;
  return animals.map(a=>({...a,flip:Math.random()>.5})).sort((a,b)=>a.y-b.y);
 }
 function animalBounds(animal) {
  const image = images[animal.name];
  const smallerSprite = ['cow', 'donkey', 'zebra2'].includes(animal.name);
- const width = animal.w * W * (smallerSprite ? .79 : 1);
+ // Size follows the feet's position on the meadow, including on sloped ground.
+ const perspective = Math.max(.05, (animal.y - .24) * .25);
+ const width = perspective * W * animal.size * (smallerSprite ? .79 : 1);
  const height = width * image.height / image.width;
  const edge = width / 2 + 4;
  const x = Math.max(edge, Math.min(W - edge, animal.x * W));
